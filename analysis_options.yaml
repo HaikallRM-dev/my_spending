@@ -9,6 +9,14 @@
 # packages, and plugins designed to encourage good coding practices.
 include: package:flutter_lints/flutter.yaml
 
+analyzer:
+  # ocr_service_web.dart guna dart:js / dart:js_util yang web-only.
+  # File ni di-conditional-import (hanya jalan kat web). Masa `flutter analyze`
+  # jalan untuk target desktop, dart:js_util tak wujud — jadi kita exclude
+  # file ni dari analyze. Web build sendiri dah verify lulus.
+  exclude:
+    - lib/services/ocr_service_web.dart
+
 linter:
   # The lint rules applied to this project can be customized in the
   # section below to disable rules from the `package:flutter_lints/flutter.yaml`
