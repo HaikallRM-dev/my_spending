@@ -2,8 +2,11 @@
 
 import 'package:flutter/material.dart';
 import 'home_page.dart'; // Import fail homepage yang anda buat tadi
+import 'database_helper.dart';
 
 void main() {
+  // Setup database factory betul untuk web (WASM) sebelum buka app.
+  DatabaseHelper.setupDatabaseFactory();
   runApp(const MyApp());
 }
 

@@ -1,6 +1,11 @@
-// File path: lib/screens/home_page.dart
+// File path: lib/home_page.dart
+//
+// HomePage = skrin utama. Tunjuk senarai kumpulan (group) yang disimpan
+// dalam SQLite. Ada search, filter chips, dan butang + untuk cipta group baru.
 
 import 'package:flutter/material.dart';
+import 'database_helper.dart';
+import 'models/group.dart';
 import 'create_group_modal.dart';
 import 'group_detail_page.dart';
 
@@ -12,30 +17,53 @@ class HomePage extends StatefulWidget {
 }
 
 class _HomePageState extends State<HomePage> {
-  // Sample data for groups matching your design
-  final List<Map<String, dynamic>> groups = [
-    {
-      'title': 'Transportation',
-      'currency': 'MYR',
-      'role': 'Owner',
-      'amount': 'RM50.00',
-      'color': const Color(0xFFD4EDBC), // Light lime green tint
-    },
-    {
-      'title': 'Groceries',
-      'currency': 'MYR',
-      'role': 'Owner',
-      'amount': 'RM71.35',
-      'color': const Color(0xFFD4EDBC),
-    },
-    {
-      'title': 'Makan',
-      'currency': 'MYR',
-      'role': 'Owner',
-      'amount': 'RM148.70',
-      'color': const Color(0xFFD4EDBC),
-    },
-  ];
+  List<Group> _allGroups = []; // simpan semua group dari DB
+  List<Group> _filteredGroups = []; // yang sedang dipaparkan (lepas filter)
+  String _searchText = '';
+  String _activeFilter = 'All'; // All / Personal / Multiple / Archived
+
+  @override
+  void initState() {
+    super.initState();
+    _loadGroups(); // bila skrin buka, baca data dari DB
+  }
+
+  // Baca semua group dari database.
+  Future<void> _loadGroups() async {
+    final groups = await DatabaseHelper.instance.getAllGroups();
+    setState(() {
+      _allGroups = groups;
+      _applyFilters();
+    });
+  }
+
+  // Gabungkan search + filter chips untuk dapatkan senarai yang dipaparkan.
+  void _applyFilters() {
+    List<Group> result = _allGroups;
+
+    // 1) Filter ikut chip
+    if (_activeFilter == 'Personal') {
+      result = result.where((g) => g.type == 'personal').toList();
+    } else if (_activeFilter == 'Multiple') {
+      result = result.where((g) => g.type == 'multiple').toList();
+    } else if (_activeFilter == 'Archived') {
+      result = result.where((g) => g.archived == 1).toList();
+    } else {
+      // 'All' -> tunjuk yang tak diarkib sahaja
+      result = result.where((g) => g.archived == 0).toList();
+    }
+
+    // 2) Filter ikut teks search (case-insensitive)
+    if (_searchText.isNotEmpty) {
+      result = result
+          .where((g) => g.title.toLowerCase().contains(_searchText.toLowerCase()))
+          .toList();
+    }
+
+    setState(() {
+      _filteredGroups = result;
+    });
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -47,7 +75,7 @@ class _HomePageState extends State<HomePage> {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              // Header Row: "My Groups." and Add button
+              // Header Row: "My Groups." dan butang add
               Row(
                 mainAxisAlignment: MainAxisAlignment.spaceBetween,
                 children: [
@@ -66,9 +94,8 @@ class _HomePageState extends State<HomePage> {
                     ),
                     child: IconButton(
                       icon: const Icon(Icons.add, color: Colors.black),
-                      onPressed: () async {
-                        // Boleh juga letak fungsi yang sama pada butang header jika mahu
-                      },
+                      // Header + buka juga modal cipta group
+                      onPressed: _openCreateModal,
                     ),
                   ),
                 ],
@@ -76,15 +103,16 @@ class _HomePageState extends State<HomePage> {
               const SizedBox(height: 4),
               const Text(
                 'Manage your groups and track your expenses.',
-                style: TextStyle(
-                  fontSize: 14,
-                  color: Colors.grey,
-                ),
+                style: TextStyle(fontSize: 14, color: Colors.grey),
               ),
               const SizedBox(height: 20),
 
-              // Search Bar
+              // Search Bar (functional)
               TextField(
+                onChanged: (value) {
+                  _searchText = value;
+                  _applyFilters();
+                },
                 decoration: InputDecoration(
                   hintText: 'Search groups...',
                   hintStyle: TextStyle(color: Colors.grey.shade400),
@@ -100,189 +128,192 @@ class _HomePageState extends State<HomePage> {
               ),
               const SizedBox(height: 16),
 
-              // Filter Chips (All, Personal, Multiple, Archived)
+              // Filter Chips (functional)
               SingleChildScrollView(
                 scrollDirection: Axis.horizontal,
                 child: Row(
                   children: [
-                    _buildFilterChip('All', true),
+                    _buildFilterChip('All'),
                     const SizedBox(width: 8),
-                    _buildFilterChip('Personal', false),
+                    _buildFilterChip('Personal'),
                     const SizedBox(width: 8),
-                    _buildFilterChip('Multiple', false),
+                    _buildFilterChip('Multiple'),
                     const SizedBox(width: 8),
-                    _buildFilterChip('Archived', false),
+                    _buildFilterChip('Archived'),
                   ],
                 ),
               ),
               const SizedBox(height: 20),
 
-              // Groups List
+              // Senarai group (atau mesej kosong)
               Expanded(
-                child: ListView.builder(
-                  itemCount: groups.length,
-itemBuilder: (context, index) {
-  final group = groups[index];
-  return InkWell(
-    onTap: () {
-      // Navigasi ke skrin detail dengan menghantar data group tersebut
-      Navigator.push(
-        context,
-        MaterialPageRoute(
-          builder: (context) => GroupDetailPage(group: group),
-        ),
-      );
-    },
-    child: Container(
-      margin: const EdgeInsets.only(bottom: 16),
-      padding: const EdgeInsets.symmetric(vertical: 8),
-      decoration: BoxDecoration(
-        border: Border(
-          bottom: BorderSide(
-            color: Colors.grey.shade100,
-            width: 1,
-          ),
-        ),
-      ),
-      child: Row(
-        children: [
-          // Group Icon Box
-          Container(
-            width: 50,
-            height: 50,
-            decoration: BoxDecoration(
-              color: group['color'],
-              borderRadius: BorderRadius.circular(12),
-            ),
-            child: const Center(
-              child: Icon(
-                Icons.account_balance_wallet_outlined,
-                color: Colors.black54,
-                size: 24,
+                child: _filteredGroups.isEmpty
+                    ? Center(
+                        child: Text(
+                          _allGroups.isEmpty
+                              ? 'No groups yet. Tap + to create one.'
+                              : 'No groups match your filters.',
+                          style: TextStyle(color: Colors.grey.shade500),
+                        ),
+                      )
+                    : ListView.builder(
+                        itemCount: _filteredGroups.length,
+                        itemBuilder: (context, index) {
+                          final group = _filteredGroups[index];
+                          return InkWell(
+                            onTap: () async {
+                              // Pergi ke detail, then refresh bila balik
+                              await Navigator.push(
+                                context,
+                                MaterialPageRoute(
+                                  builder: (context) =>
+                                      GroupDetailPage(group: group),
+                                ),
+                              );
+                              _loadGroups();
+                            },
+                            child: Container(
+                              margin: const EdgeInsets.only(bottom: 16),
+                              padding: const EdgeInsets.symmetric(vertical: 8),
+                              decoration: BoxDecoration(
+                                border: Border(
+                                  bottom: BorderSide(
+                                    color: Colors.grey.shade100,
+                                    width: 1,
+                                  ),
+                                ),
+                              ),
+                              child: Row(
+                                children: [
+                                  // Ikon box group
+                                  Container(
+                                    width: 50,
+                                    height: 50,
+                                    decoration: BoxDecoration(
+                                      color: Color(group.colorValue),
+                                      borderRadius: BorderRadius.circular(12),
+                                    ),
+                                    child: const Center(
+                                      child: Icon(
+                                        Icons.account_balance_wallet_outlined,
+                                        color: Colors.black54,
+                                        size: 24,
+                                      ),
+                                    ),
+                                  ),
+                                  const SizedBox(width: 16),
+                                  // Tajuk & subtitle
+                                  Expanded(
+                                    child: Column(
+                                      crossAxisAlignment:
+                                          CrossAxisAlignment.start,
+                                      children: [
+                                        Text(
+                                          group.title,
+                                          style: const TextStyle(
+                                            fontSize: 16,
+                                            fontWeight: FontWeight.bold,
+                                            color: Colors.black87,
+                                          ),
+                                        ),
+                                        const SizedBox(height: 4),
+                                        Row(
+                                          children: [
+                                            const Text('🇲🇾 ',
+                                                style: TextStyle(fontSize: 12)),
+                                            Text(
+                                              '${group.currency} • ${group.role}',
+                                              style: TextStyle(
+                                                fontSize: 13,
+                                                color: Colors.grey.shade600,
+                                              ),
+                                            ),
+                                          ],
+                                        ),
+                                      ],
+                                    ),
+                                  ),
+                                  // Kategori info
+                                  Column(
+                                    crossAxisAlignment: CrossAxisAlignment.end,
+                                    children: [
+                                      Text(
+                                        group.category,
+                                        style: const TextStyle(
+                                          fontSize: 11,
+                                          color: Colors.grey,
+                                        ),
+                                      ),
+                                      const SizedBox(height: 2),
+                                      const Text(
+                                        'tap to open',
+                                        style: TextStyle(
+                                          fontSize: 11,
+                                          color: Colors.grey,
+                                        ),
+                                      ),
+                                    ],
+                                  ),
+                                ],
+                              ),
+                            ),
+                          );
+                        },
+                      ),
               ),
-            ),
-          ),
-          const SizedBox(width: 16),
-          // Title and Subtitle
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  group['title'],
-                  style: const TextStyle(
-                    fontSize: 16,
-                    fontWeight: FontWeight.bold,
-                    color: Colors.black87,
+
+              // Bottom bar: nav pill + FAB
+              SafeArea(
+                child: Padding(
+                  padding: const EdgeInsets.symmetric(
+                      horizontal: 20.0, vertical: 10.0),
+                  child: Row(
+                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                    children: [
+                      // Nav pill (hiasan)
+                      Container(
+                        padding: const EdgeInsets.symmetric(
+                            horizontal: 16, vertical: 8),
+                        decoration: BoxDecoration(
+                          color: Colors.white,
+                          borderRadius: BorderRadius.circular(30),
+                          boxShadow: [
+                            BoxShadow(
+                              color: Colors.black.withValues(alpha: 0.08),
+                              blurRadius: 10,
+                              offset: const Offset(0, 4),
+                            ),
+                          ],
+                          border: Border.all(color: Colors.grey.shade200),
+                        ),
+                        child: Row(
+                          children: [
+                            Container(
+                              padding: const EdgeInsets.all(8),
+                              decoration: BoxDecoration(
+                                color: Colors.grey.shade100,
+                                shape: BoxShape.circle,
+                              ),
+                              child: const Icon(Icons.home,
+                                  color: Colors.black, size: 20),
+                            ),
+                            const SizedBox(width: 16),
+                            Icon(Icons.settings,
+                                color: Colors.grey.shade400, size: 20),
+                          ],
+                        ),
+                      ),
+                      // FAB cipta group
+                      FloatingActionButton(
+                        onPressed: _openCreateModal,
+                        backgroundColor: Colors.black,
+                        elevation: 4,
+                        child: const Icon(Icons.add,
+                            color: Colors.white, size: 28),
+                      ),
+                    ],
                   ),
                 ),
-                const SizedBox(height: 4),
-                Row(
-                  children: [
-                    const Text('🇲🇾 ', style: TextStyle(fontSize: 12)),
-                    Text(
-                      '${group['currency']} • ${group['role']}',
-                      style: TextStyle(
-                        fontSize: 13,
-                        color: Colors.grey.shade600,
-                      ),
-                    ),
-                  ],
-                ),
-              ],
-            ),
-          ),
-          // Amount info
-          Column(
-            crossAxisAlignment: CrossAxisAlignment.end,
-            children: [
-              Text(
-                'you spent',
-                style: TextStyle(
-                  fontSize: 11,
-                  color: Colors.grey.shade500,
-                ),
-              ),
-              const SizedBox(height: 2),
-              Text(
-                group['amount'],
-                style: const TextStyle(
-                  fontSize: 15,
-                  fontWeight: FontWeight.bold,
-                  color: Colors.black,
-                ),
-              ),
-            ],
-          ),
-        ],
-      ),
-    ),
-  );
-},
-      // Bottom Bar containing custom navigation pill and Floating Action Button
-      bottomNavigationBar: SafeArea(
-        child: Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 20.0, vertical: 10.0),
-          child: Row(
-            mainAxisAlignment: MainAxisAlignment.spaceBetween,
-            children: [
-              // Floating Pill Navigation Bar
-              Container(
-                padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
-                decoration: BoxDecoration(
-                  color: Colors.white,
-                  borderRadius: BorderRadius.circular(30),
-                  boxShadow: [
-                    BoxShadow(
-                      color: Colors.black.withValues(alpha: 0.08),
-                      blurRadius: 10,
-                      offset: const Offset(0, 4),
-                    ),
-                  ],
-                  border: Border.all(color: Colors.grey.shade200),
-                ),
-                child: Row(
-                  children: [
-                    Container(
-                      padding: const EdgeInsets.all(8),
-                      decoration: BoxDecoration(
-                        color: Colors.grey.shade100,
-                        shape: BoxShape.circle,
-                      ),
-                      child: const Icon(Icons.home, color: Colors.black, size: 20),
-                    ),
-                    const SizedBox(width: 16),
-                    Icon(Icons.settings, color: Colors.grey.shade400, size: 20),
-                  ],
-                ),
-              ),
-              // Large black Floating Action Button (Dikemaskini dengan async/await & setState)
-              FloatingActionButton(
-                onPressed: () async {
-                  // 1. Tunggu data dihantar balik dari CreateGroupModal
-                  final result = await showModalBottomSheet<Map<String, dynamic>>(
-                    context: context,
-                    isScrollControlled: true,
-                    backgroundColor: Colors.transparent,
-                    builder: (context) => const CreateGroupModal(),
-                  );
-
-                  // 2. Jika result tidak kosong/null, masukkan ke dalam senarai groups
-                  if (result != null) {
-                    setState(() {
-                      groups.add({
-                        'title': result['title'],
-                        'currency': 'MYR',
-                        'role': 'Owner',
-                        'amount': 'RM0.00',
-                        'color': const Color(0xFFD4EDBC),
-                      });
-                    });
-                  }
-                },
-                backgroundColor: Colors.black,
-                elevation: 4,
-                child: const Icon(Icons.add, color: Colors.white, size: 28),
               ),
             ],
           ),
@@ -291,23 +322,50 @@ itemBuilder: (context, index) {
     );
   }
 
-  // Helper widget for filter pills
-  Widget _buildFilterChip(String label, bool isSelected) {
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 8),
-      decoration: BoxDecoration(
-        color: isSelected ? Colors.black : Colors.transparent,
-        borderRadius: BorderRadius.circular(20),
-        border: Border.all(
-          color: isSelected ? Colors.black : Colors.grey.shade300,
+  // Buka modal cipta group, then simpan ke DB bila tutup.
+  Future<void> _openCreateModal() async {
+    final result = await showModalBottomSheet<Map<String, dynamic>>(
+      context: context,
+      isScrollControlled: true,
+      backgroundColor: Colors.transparent,
+      builder: (context) => const CreateGroupModal(),
+    );
+
+    if (result != null) {
+      final newGroup = Group(
+        title: result['title'],
+        category: result['category'],
+        type: result['type'] ?? 'personal',
+      );
+      await DatabaseHelper.instance.insertGroup(newGroup);
+      _loadGroups(); // refresh senarai
+    }
+  }
+
+  // Helper untuk filter pill
+  Widget _buildFilterChip(String label) {
+    final isSelected = _activeFilter == label;
+    return GestureDetector(
+      onTap: () {
+        _activeFilter = label;
+        _applyFilters();
+      },
+      child: Container(
+        padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 8),
+        decoration: BoxDecoration(
+          color: isSelected ? Colors.black : Colors.transparent,
+          borderRadius: BorderRadius.circular(20),
+          border: Border.all(
+            color: isSelected ? Colors.black : Colors.grey.shade300,
+          ),
         ),
-      ),
-      child: Text(
-        label,
-        style: TextStyle(
-          color: isSelected ? Colors.white : Colors.black87,
-          fontWeight: FontWeight.w500,
-          fontSize: 14,
+        child: Text(
+          label,
+          style: TextStyle(
+            color: isSelected ? Colors.white : Colors.black87,
+            fontWeight: FontWeight.w500,
+            fontSize: 14,
+          ),
         ),
       ),
     );

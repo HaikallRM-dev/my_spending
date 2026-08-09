@@ -1,4 +1,7 @@
 // File path: lib/create_group_modal.dart
+//
+// Modal untuk cipta group baru. Kumpul: nama, kategori, dan jenis
+// (personal / multiple). Data dihantar balik ke HomePage sebagai Map.
 
 import 'package:flutter/material.dart';
 
@@ -12,6 +15,7 @@ class CreateGroupModal extends StatefulWidget {
 class _CreateGroupModalState extends State<CreateGroupModal> {
   final TextEditingController _groupNameController = TextEditingController();
   String _selectedCategory = 'Travel';
+  String _selectedType = 'personal'; // personal atau multiple
 
   final List<String> _categories = ['Travel', 'Food', 'Bills', 'Shopping', 'Others'];
 
@@ -39,7 +43,7 @@ class _CreateGroupModalState extends State<CreateGroupModal> {
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            // Bar kecil di atas modal (Design penunjuk)
+            // Bar kecil penunjuk modal
             Center(
               child: Container(
                 width: 40,
@@ -62,14 +66,11 @@ class _CreateGroupModalState extends State<CreateGroupModal> {
             const SizedBox(height: 6),
             Text(
               'Organize and track shared expenses with your group.',
-              style: TextStyle(
-                fontSize: 14,
-                color: Colors.grey[600],
-              ),
+              style: TextStyle(fontSize: 14, color: Colors.grey[600]),
             ),
             const SizedBox(height: 24),
-            
-            // Medan Nama Kumpulan (Group Name)
+
+            // Nama kumpulan
             const Text(
               'GROUP NAME',
               style: TextStyle(
@@ -91,15 +92,13 @@ class _CreateGroupModalState extends State<CreateGroupModal> {
                   borderRadius: BorderRadius.circular(12),
                   borderSide: BorderSide.none,
                 ),
-                contentPadding: const EdgeInsets.symmetric(
-                  horizontal: 16,
-                  vertical: 16,
-                ),
+                contentPadding:
+                    const EdgeInsets.symmetric(horizontal: 16, vertical: 16),
               ),
             ),
             const SizedBox(height: 20),
 
-            // Pilihan Kategori (Category Chips)
+            // Kategori
             const Text(
               'CATEGORY',
               style: TextStyle(
@@ -136,28 +135,54 @@ class _CreateGroupModalState extends State<CreateGroupModal> {
                 );
               }).toList(),
             ),
+            const SizedBox(height: 20),
+
+            // Jenis: Personal / Multiple
+            const Text(
+              'TYPE',
+              style: TextStyle(
+                fontSize: 11,
+                fontWeight: FontWeight.bold,
+                letterSpacing: 1.2,
+                color: Colors.grey,
+              ),
+            ),
+            const SizedBox(height: 12),
+            Row(
+              children: [
+                Expanded(
+                  child: _buildTypeOption('personal', 'Personal',
+                      'Just you tracking your own spending'),
+                ),
+                const SizedBox(width: 12),
+                Expanded(
+                  child: _buildTypeOption('multiple', 'Multiple',
+                      'Shared with friends / family'),
+                ),
+              ],
+            ),
             const SizedBox(height: 32),
 
-            // Butang Cipta Kumpulan
+            // Butang cipta
             SizedBox(
               width: double.infinity,
               height: 50,
               child: ElevatedButton(
                 onPressed: () {
-                  String groupName = _groupNameController.text.trim();
-                  
-                  // Pastikan pengguna mengisi nama kumpulan sebelum tutup
+                  final groupName = _groupNameController.text.trim();
+
                   if (groupName.isEmpty) {
                     ScaffoldMessenger.of(context).showSnackBar(
-                      const SnackBar(content: Text('Sila masukkan nama kumpulan')),
+                      const SnackBar(
+                          content: Text('Sila masukkan nama kumpulan')),
                     );
                     return;
                   }
 
-                  // ➔ Pembaikan Bug: Hantar data kembali ke HomePage apabila modal ditutup
                   Navigator.pop(context, {
                     'title': groupName,
                     'category': _selectedCategory,
+                    'type': _selectedType,
                   });
                 },
                 style: ElevatedButton.styleFrom(
@@ -170,11 +195,47 @@ class _CreateGroupModalState extends State<CreateGroupModal> {
                 ),
                 child: const Text(
                   'Create Group',
-                  style: TextStyle(
-                    fontSize: 16,
-                    fontWeight: FontWeight.w600,
-                  ),
+                  style: TextStyle(fontSize: 16, fontWeight: FontWeight.w600),
                 ),
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  // Widget pilihan type (personal / multiple) sebagai card boleh tekan.
+  Widget _buildTypeOption(String value, String label, String desc) {
+    final isSelected = _selectedType == value;
+    return GestureDetector(
+      onTap: () => setState(() => _selectedType = value),
+      child: Container(
+        padding: const EdgeInsets.all(14),
+        decoration: BoxDecoration(
+          color: isSelected ? Colors.black : Colors.grey[100],
+          borderRadius: BorderRadius.circular(12),
+          border: Border.all(
+            color: isSelected ? Colors.black : Colors.grey.shade300,
+          ),
+        ),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(
+              label,
+              style: TextStyle(
+                color: isSelected ? Colors.white : Colors.black87,
+                fontWeight: FontWeight.bold,
+                fontSize: 15,
+              ),
+            ),
+            const SizedBox(height: 4),
+            Text(
+              desc,
+              style: TextStyle(
+                color: isSelected ? Colors.white70 : Colors.grey.shade600,
+                fontSize: 11,
               ),
             ),
           ],

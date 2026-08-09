@@ -41,6 +41,23 @@
     For more details:
     * https://docs.flutter.dev/platform-integration/web/initialization
   -->
+  <!-- Tesseract.js (OCR client-side) - untuk baca text dari resit -->
+  <script src="https://unpkg.com/tesseract.js@v4.0.2/dist/tesseract.min.js"></script>
+  <script>
+    // Fungsi ini dipanggil dari Dart (OcrService). Terima path gambar + setting.
+    // Mengembalikan promise yang resolve dengan text yang dibaca.
+    async function extractText(imagePath, mapData) {
+      const worker = await Tesseract.createWorker();
+      await worker.load();
+      await worker.loadLanguage(mapData.language);
+      await worker.initialize(mapData.language);
+      await worker.setParameters(mapData.args);
+      const rtn = await worker.recognize(imagePath, {}, worker.id);
+      await worker.terminate();
+      return rtn.data.text;
+    }
+  </script>
+
   <script src="flutter_bootstrap.js" async></script>
 </body>
 </html>
