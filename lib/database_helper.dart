@@ -128,7 +128,8 @@ class DatabaseHelper {
       [groupId],
     );
     final total = result.first['total'];
-    return total == null ? 0.0 : (total as double);
+    if (total == null) return 0.0;
+    return (total as num).toDouble();
   }
 
   // Tutup database (panggil bila app nak keluar — optional).

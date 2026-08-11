@@ -4,9 +4,13 @@
 // (personal / multiple). Data dihantar balik ke HomePage sebagai Map.
 
 import 'package:flutter/material.dart';
+import 'services/settings_service.dart';
+import 'utils/money.dart';
 
 class CreateGroupModal extends StatefulWidget {
-  const CreateGroupModal({super.key});
+  final SettingsService? settings;
+
+  const CreateGroupModal({super.key, this.settings});
 
   @override
   State<CreateGroupModal> createState() => _CreateGroupModalState();
@@ -16,8 +20,16 @@ class _CreateGroupModalState extends State<CreateGroupModal> {
   final TextEditingController _groupNameController = TextEditingController();
   String _selectedCategory = 'Travel';
   String _selectedType = 'personal'; // personal atau multiple
+  late String _selectedCurrency; // ikut tetapan mata wang default
 
   final List<String> _categories = ['Travel', 'Food', 'Bills', 'Shopping', 'Others'];
+
+  @override
+  void initState() {
+    super.initState();
+    // Guna mata wang default dari Settings (jika ada), else MYR.
+    _selectedCurrency = widget.settings?.defaultCurrency ?? 'MYR';
+  }
 
   @override
   void dispose() {
@@ -161,6 +173,39 @@ class _CreateGroupModalState extends State<CreateGroupModal> {
                 ),
               ],
             ),
+            const SizedBox(height: 20),
+
+            // Mata wang (default ikut tetapan, boleh tukar)
+            const Text(
+              'CURRENCY',
+              style: TextStyle(
+                fontSize: 11,
+                fontWeight: FontWeight.bold,
+                letterSpacing: 1.2,
+                color: Colors.grey,
+              ),
+            ),
+            const SizedBox(height: 8),
+            DropdownButtonFormField<String>(
+              initialValue: _selectedCurrency,
+              items: Money.supported
+                  .map((c) => DropdownMenuItem(
+                        value: c,
+                        child: Text('$c (${Money.symbol(c)})'),
+                      ))
+                  .toList(),
+              onChanged: (v) => setState(() => _selectedCurrency = v!),
+              decoration: InputDecoration(
+                filled: true,
+                fillColor: Colors.grey[100],
+                border: OutlineInputBorder(
+                  borderRadius: BorderRadius.circular(12),
+                  borderSide: BorderSide.none,
+                ),
+                contentPadding:
+                    const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
+              ),
+            ),
             const SizedBox(height: 32),
 
             // Butang cipta
@@ -183,6 +228,7 @@ class _CreateGroupModalState extends State<CreateGroupModal> {
                     'title': groupName,
                     'category': _selectedCategory,
                     'type': _selectedType,
+                    'currency': _selectedCurrency,
                   });
                 },
                 style: ElevatedButton.styleFrom(

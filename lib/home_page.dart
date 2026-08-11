@@ -338,7 +338,7 @@ class _HomePageState extends State<HomePage> {
       context: context,
       isScrollControlled: true,
       backgroundColor: Colors.transparent,
-      builder: (context) => const CreateGroupModal(),
+      builder: (context) => CreateGroupModal(settings: _settings),
     );
 
     if (result != null) {
@@ -346,6 +346,7 @@ class _HomePageState extends State<HomePage> {
         title: result['title'],
         category: result['category'],
         type: result['type'] ?? 'personal',
+        currency: result['currency'] ?? 'MYR',
       );
       await DatabaseHelper.instance.insertGroup(newGroup);
       _loadGroups(); // refresh senarai

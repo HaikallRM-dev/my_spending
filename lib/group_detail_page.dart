@@ -19,8 +19,7 @@ class GroupDetailPage extends StatefulWidget {
   final SettingsService settings;
 
   const GroupDetailPage(
-      {Key? key, required this.group, required this.settings})
-      : super(key: key);
+      {super.key, required this.group, required this.settings});
 
   @override
   State<GroupDetailPage> createState() => _GroupDetailPageState();
@@ -339,7 +338,7 @@ class _GroupDetailPageState extends State<GroupDetailPage> {
               ),
               const SizedBox(height: 12),
               DropdownButtonFormField<String>(
-                value: category,
+                initialValue: category,
                 items: ['Travel', 'Food', 'Bills', 'Shopping', 'Others']
                     .map((c) => DropdownMenuItem(value: c, child: Text(c)))
                     .toList(),
@@ -419,7 +418,7 @@ class _GroupDetailPageState extends State<GroupDetailPage> {
               ),
               const SizedBox(height: 12),
               DropdownButtonFormField<String>(
-                value: category,
+                initialValue: category,
                 items: ['Travel', 'Food', 'Bills', 'Shopping', 'Others']
                     .map((c) => DropdownMenuItem(value: c, child: Text(c)))
                     .toList(),
@@ -520,6 +519,7 @@ class _GroupDetailPageState extends State<GroupDetailPage> {
     final picker = ImagePicker();
     final XFile? image = await picker.pickImage(source: source);
     if (image == null) return;
+    if (!mounted) return;
 
     // Tunjuk loading sambil OCR jalan.
     showDialog(
@@ -572,7 +572,7 @@ class _GroupDetailPageState extends State<GroupDetailPage> {
                 ),
                 const SizedBox(height: 12),
                 DropdownButtonFormField<String>(
-                  value: category,
+                  initialValue: category,
                   items: ['Travel', 'Food', 'Bills', 'Shopping', 'Others']
                       .map((c) => DropdownMenuItem(value: c, child: Text(c)))
                       .toList(),

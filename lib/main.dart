@@ -1,6 +1,7 @@
 // File path: lib/main.dart
 
 import 'package:flutter/material.dart';
+import 'package:flutter_localizations/flutter_localizations.dart';
 import 'home_page.dart';
 import 'database_helper.dart';
 import 'settings_screen.dart';
@@ -50,6 +51,11 @@ class _MyAppState extends State<MyApp> {
       debugShowCheckedModeBanner: false,
       locale: _settings.locale,
       supportedLocales: const [Locale('ms'), Locale('en')],
+      localizationsDelegates: const [
+        GlobalMaterialLocalizations.delegate,
+        GlobalWidgetsLocalizations.delegate,
+        GlobalCupertinoLocalizations.delegate,
+      ],
       themeMode: _settings.themeMode,
       theme: ThemeData(
         useMaterial3: true,

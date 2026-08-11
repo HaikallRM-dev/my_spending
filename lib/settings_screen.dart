@@ -66,7 +66,7 @@ class SettingsScreen extends StatelessWidget {
               style: TextStyle(fontSize: 12, color: Colors.grey)),
           const SizedBox(height: 8),
           DropdownButtonFormField<String>(
-            value: currency,
+            initialValue: currency,
             items: Money.supported
                 .map((c) => DropdownMenuItem(
                     value: c,
