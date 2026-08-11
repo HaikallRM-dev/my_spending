@@ -6,9 +6,11 @@
 import 'package:flutter/material.dart';
 import 'database_helper.dart';
 import 'models/group.dart';
+import 'models/transaction.dart';
 import 'create_group_modal.dart';
 import 'group_detail_page.dart';
 import 'services/settings_service.dart';
+import 'utils/money.dart';
 
 class HomePage extends StatefulWidget {
   final SettingsService? settings;
@@ -26,16 +28,40 @@ class _HomePageState extends State<HomePage> {
   String _activeFilter = 'All'; // All / Personal / Multiple / Archived
   late SettingsService _settings;
 
+  // Data untuk dashboard personal.
+  List<ExpenseTransaction> _allTxs = [];
+  double _monthTotal = 0.0;
+  final DateTime _dashMonth = DateTime(DateTime.now().year, DateTime.now().month, 1);
+
   @override
   void initState() {
     super.initState();
     _initSettings();
-    _loadGroups(); // bila skrin buka, baca data dari DB
+    _loadGroups();
+    _loadDashboard();
   }
 
   Future<void> _initSettings() async {
     _settings = widget.settings ?? await SettingsService.init();
     if (mounted) setState(() {});
+  }
+
+  // Dashboard personal: semua transaksi + total bulan ini.
+  Future<void> _loadDashboard() async {
+    final txs = await DatabaseHelper.instance.getAllTransactions();
+    final total = await DatabaseHelper.instance.getMonthlyTotalAll(_dashMonth);
+    if (mounted) {
+      setState(() {
+        _allTxs = txs;
+        _monthTotal = total;
+      });
+    }
+  }
+
+  // Refresh kedua-dua group list dan dashboard.
+  Future<void> _refreshAll() async {
+    await _loadGroups();
+    await _loadDashboard();
   }
 
   // Baca semua group dari database.
@@ -85,6 +111,10 @@ class _HomePageState extends State<HomePage> {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
+              // ===== DASHBOARD PERSONAL =====
+              _buildDashboard(),
+              const SizedBox(height: 24),
+
               // Header Row: "My Groups." dan butang add
               Row(
                 mainAxisAlignment: MainAxisAlignment.spaceBetween,
@@ -180,7 +210,7 @@ class _HomePageState extends State<HomePage> {
                                       GroupDetailPage(group: group, settings: _settings),
                                 ),
                               );
-                              _loadGroups();
+                              _refreshAll();
                             },
                             child: Container(
                               margin: const EdgeInsets.only(bottom: 16),
@@ -317,7 +347,7 @@ class _HomePageState extends State<HomePage> {
           type: result['type'] ?? 'personal',
         );
         await DatabaseHelper.instance.insertGroup(newGroup);
-        _loadGroups(); // refresh senarai
+        _refreshAll(); // refresh senarai + dashboard
         if (mounted) {
           ScaffoldMessenger.of(context).showSnackBar(
             const SnackBar(content: Text('Kumpulan berjaya ditambah')),
@@ -332,6 +362,193 @@ class _HomePageState extends State<HomePage> {
         }
       }
     }
+  }
+
+  // ===== DASHBOARD PERSONAL =====
+  // Card overview (emerald gradient) + recent transactions + stats.
+  Widget _buildDashboard() {
+    final monthLabel = _monthLabel(_dashMonth);
+    final recent = _allTxs.take(4).toList();
+    // Kira bilangan group aktif.
+    final activeGroups = _allGroups.where((g) => g.archived == 0).length;
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        // Card overview utama.
+        Container(
+          width: double.infinity,
+          padding: const EdgeInsets.all(20),
+          decoration: BoxDecoration(
+            gradient: const LinearGradient(
+              colors: [Color(0xFF0F766E), Color(0xFF14B8A6)],
+              begin: Alignment.topLeft,
+              end: Alignment.bottomRight,
+            ),
+            borderRadius: BorderRadius.circular(20),
+            boxShadow: [
+              BoxShadow(
+                color: const Color(0xFF0F766E).withValues(alpha: 0.25),
+                blurRadius: 16,
+                offset: const Offset(0, 8),
+              ),
+            ],
+          ),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Row(
+                mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                children: [
+                  Text(
+                    'Total spent · $monthLabel',
+                    style: const TextStyle(
+                        color: Colors.white70, fontSize: 13),
+                  ),
+                  Container(
+                    padding:
+                        const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+                    decoration: BoxDecoration(
+                      color: Colors.white.withValues(alpha: 0.15),
+                      borderRadius: BorderRadius.circular(20),
+                    ),
+                    child: Text(
+                      '$activeGroups groups',
+                      style: const TextStyle(
+                          color: Colors.white, fontSize: 12),
+                    ),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 8),
+              Text(
+                Money.format(_monthTotal, _settings.defaultCurrency),
+                style: const TextStyle(
+                  color: Colors.white,
+                  fontSize: 32,
+                  fontWeight: FontWeight.bold,
+                ),
+              ),
+              const SizedBox(height: 16),
+              Row(
+                children: [
+                  _dashStat('Transactions', '${_allTxs.length}'),
+                  const SizedBox(width: 24),
+                  _dashStat('This month', '${recent.length}'),
+                ],
+              ),
+            ],
+          ),
+        ),
+        const SizedBox(height: 16),
+
+        // Recent transactions (atau kosong).
+        Row(
+          mainAxisAlignment: MainAxisAlignment.spaceBetween,
+          children: [
+            const Text(
+              'Recent',
+              style: TextStyle(
+                  fontSize: 16,
+                  fontWeight: FontWeight.bold,
+                  color: Colors.black87),
+            ),
+            TextButton(
+              onPressed: _loadDashboard,
+              child: const Text('Refresh',
+                  style: TextStyle(color: Color(0xFF0F766E))),
+            ),
+          ],
+        ),
+        recent.isEmpty
+            ? Text(
+                'No transactions yet. Add one inside a group.',
+                style: TextStyle(color: Colors.grey.shade500, fontSize: 13),
+              )
+            : Column(
+                children: recent
+                    .map((tx) => Container(
+                          margin: const EdgeInsets.only(bottom: 10),
+                          padding: const EdgeInsets.all(12),
+                          decoration: BoxDecoration(
+                            color: Colors.grey.shade50,
+                            borderRadius: BorderRadius.circular(12),
+                            border:
+                                Border.all(color: Colors.grey.shade200),
+                          ),
+                          child: Row(
+                            children: [
+                              Container(
+                                width: 38,
+                                height: 38,
+                                decoration: BoxDecoration(
+                                  color: const Color(0xFF0F766E)
+                                      .withValues(alpha: 0.1),
+                                  borderRadius: BorderRadius.circular(10),
+                                ),
+                                child: const Icon(Icons.receipt_long_outlined,
+                                    color: Color(0xFF0F766E), size: 20),
+                              ),
+                              const SizedBox(width: 12),
+                              Expanded(
+                                child: Column(
+                                  crossAxisAlignment: CrossAxisAlignment.start,
+                                  children: [
+                                    Text(
+                                      tx.title,
+                                      style: const TextStyle(
+                                          fontWeight: FontWeight.w600,
+                                          fontSize: 14),
+                                    ),
+                                    const SizedBox(height: 2),
+                                    Text(
+                                      tx.category,
+                                      style: TextStyle(
+                                          fontSize: 12,
+                                          color: Colors.grey.shade600),
+                                    ),
+                                  ],
+                                ),
+                              ),
+                              Text(
+                                Money.format(tx.amount,
+                                    _settings.defaultCurrency),
+                                style: const TextStyle(
+                                    fontWeight: FontWeight.bold,
+                                    fontSize: 14,
+                                    color: Color(0xFF0F766E)),
+                              ),
+                            ],
+                          ),
+                        ))
+                    .toList(),
+              ),
+      ],
+    );
+  }
+
+  Widget _dashStat(String label, String value) {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Text(value,
+            style: const TextStyle(
+                color: Colors.white,
+                fontSize: 18,
+                fontWeight: FontWeight.bold)),
+        const SizedBox(height: 2),
+        Text(label,
+            style: const TextStyle(color: Colors.white70, fontSize: 12)),
+      ],
+    );
+  }
+
+  String _monthLabel(DateTime m) {
+    const months = [
+      'Jan', 'Feb', 'Mac', 'Apr', 'Mei', 'Jun',
+      'Jul', 'Ogs', 'Sep', 'Okt', 'Nov', 'Dis'
+    ];
+    return '${months[m.month - 1]} ${m.year}';
   }
 
   // Helper untuk filter pill

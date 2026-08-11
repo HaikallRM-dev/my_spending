@@ -120,6 +120,36 @@ class DatabaseHelper {
     return maps.map((m) => ExpenseTransaction.fromMap(m)).toList();
   }
 
+  // ---------- PERSONAL DASHBOARD (aggregate semua group) ----------
+
+  // Semua transaksi dari semua group (untuk dashboard personal).
+  Future<List<ExpenseTransaction>> getAllTransactions() async {
+    final db = await database;
+    final maps = await db.query(
+      'transactions',
+      orderBy: 'dateMillis DESC',
+    );
+    return maps.map((m) => ExpenseTransaction.fromMap(m)).toList();
+  }
+
+  // Jumlah total perbelanjaan semua group untuk satu bulan.
+  Future<double> getMonthlyTotalAll(DateTime month) async {
+    final db = await database;
+    final start =
+        DateTime(month.year, month.month, 1).millisecondsSinceEpoch;
+    final end = DateTime(month.year, month.month + 1, 1)
+        .subtract(const Duration(milliseconds: 1))
+        .millisecondsSinceEpoch;
+    final result = await db.rawQuery(
+      'SELECT SUM(amount) as total FROM transactions '
+      'WHERE dateMillis >= ? AND dateMillis <= ?',
+      [start, end],
+    );
+    final total = result.first['total'];
+    if (total == null) return 0.0;
+    return (total as num).toDouble();
+  }
+
   // Kira jumlah total perbelanjaan untuk satu group.
   Future<double> getTotalForGroup(int groupId) async {
     final db = await database;
