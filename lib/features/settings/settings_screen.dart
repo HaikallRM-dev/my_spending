@@ -1,74 +1,115 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../core/localization/app_localizations.dart';
 import '../../core/providers.dart';
+import '../../core/services/settings_service.dart';
 
 class SettingsScreen extends ConsumerWidget {
   const SettingsScreen({super.key});
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
+    final t = L(ref.watch(localeProvider));
+    final settings = ref.watch(settingsProvider);
+    final themeMode = ref.watch(themeModeProvider);
+    final currency = ref.watch(currencyProvider);
     final sub = ref.watch(subscriptionProvider);
-    final auth = ref.watch(authProvider);
 
     return Scaffold(
-      appBar: AppBar(title: const Text('Tetapan')),
+      appBar: AppBar(title: Text(t.tr('settings'))),
       body: ListView(
         children: [
-          const _SectionTitle('Langganan'),
+          _Section(t.tr('language')),
+          RadioListTile(
+            title: const Text('Bahasa Melayu'),
+            value: 'ms',
+            groupValue: settings.locale.languageCode,
+            onChanged: (v) {
+              ref.read(localeProvider.notifier).state = const Locale('ms');
+              settings.setLocale('ms');
+            },
+          ),
+          RadioListTile(
+            title: const Text('English'),
+            value: 'en',
+            groupValue: settings.locale.languageCode,
+            onChanged: (v) {
+              ref.read(localeProvider.notifier).state = const Locale('en');
+              settings.setLocale('en');
+            },
+          ),
+          _Section(t.tr('theme')),
+          RadioListTile(
+            title: Text(t.tr('system')),
+            value: ThemeMode.system,
+            groupValue: themeMode,
+            onChanged: (v) {
+              ref.read(themeModeProvider.notifier).state = v!;
+              settings.setThemeMode(v);
+            },
+          ),
+          RadioListTile(
+            title: Text(t.tr('light')),
+            value: ThemeMode.light,
+            groupValue: themeMode,
+            onChanged: (v) {
+              ref.read(themeModeProvider.notifier).state = v!;
+              settings.setThemeMode(v);
+            },
+          ),
+          RadioListTile(
+            title: Text(t.tr('dark')),
+            value: ThemeMode.dark,
+            groupValue: themeMode,
+            onChanged: (v) {
+              ref.read(themeModeProvider.notifier).state = v!;
+              settings.setThemeMode(v);
+            },
+          ),
+          _Section(t.tr('currency')),
+          Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+            child: DropdownButtonFormField<String>(
+              value: currency,
+              items: SettingsService.kCurrencies.keys
+                  .map((c) => DropdownMenuItem(
+                      value: c,
+                      child: Text('$c (${SettingsService.symbolFor(c)})')))
+                  .toList(),
+              onChanged: (v) {
+                ref.read(currencyProvider.notifier).state = v!;
+                settings.setCurrencyCode(v);
+              },
+              decoration: const InputDecoration(border: OutlineInputBorder()),
+            ),
+          ),
+          _Section(t.tr('subscription')),
           ListTile(
             leading: const Icon(Icons.workspace_premium),
-            title: Text(sub.isPremium ? 'Plan: Premium' : 'Plan: Percuma'),
-            subtitle: const Text('Ciri premium: sync merentas peranti + export'),
+            title: Text(sub.isPremium ? 'Premium' : 'Percuma'),
+            subtitle: const Text('Sync + export (akan datang)'),
             trailing: sub.isPremium
                 ? const Chip(label: Text('Aktif'))
                 : FilledButton(
                     onPressed: () async {
-                      final ok = await sub.purchase('premium_monthly');
-                      if (ok && context.mounted) {
-                        ScaffoldMessenger.of(context).showSnackBar(const SnackBar(
-                            content: Text('Langganan demo diaktifkan')));
-                        // paksa rebuild
-                        // ignore: invalid_use_of_protected_member
-                        ref.invalidate(subscriptionProvider);
-                      }
+                      await sub.purchase('premium_monthly');
+                      // ignore: invalid_use_of_protected_member
+                      ref.invalidate(subscriptionProvider);
                     },
-                    child: const Text('Naik Taraf')),
+                    child: const Text('Naik Taraf'),
+                  ),
           ),
-          const _SectionTitle('Sync (Akan Datang)'),
-          const ListTile(
-            leading: Icon(Icons.cloud_sync),
-            title: Text('Sync Web / iOS / Android'),
-            subtitle: Text(
-                'Prototaip simpan secara lokal (Hive). Sambung ke awan '
-                'apabila akaun & langganan live.'),
-          ),
-          const _SectionTitle('Akaun'),
-          ListTile(
-            leading: const Icon(Icons.logout),
-            title: const Text('Log Keluar'),
-            onTap: () async {
-              await auth.signOut();
-              if (context.mounted) {
-                Navigator.of(context)
-                  ..pop()
-                  ..pop();
-              }
-            },
-          ),
-          const _SectionTitle('Mengenai'),
-          const ListTile(
-            title: Text('Versi'),
-            subtitle: Text('0.1.0 (prototaip)'),
-          ),
+          const _Section('Tentang'),
+          const ListTile(title: Text('Versi'), subtitle: Text('0.2.0 (prototaip)')),
         ],
       ),
     );
   }
 }
 
-class _SectionTitle extends StatelessWidget {
-  const _SectionTitle(this.text);
+class _Section extends StatelessWidget {
+  const _Section(this.text);
   final String text;
   @override
   Widget build(BuildContext context) => Padding(
