@@ -8,9 +8,12 @@ import 'database_helper.dart';
 import 'models/group.dart';
 import 'create_group_modal.dart';
 import 'group_detail_page.dart';
+import 'services/settings_service.dart';
 
 class HomePage extends StatefulWidget {
-  const HomePage({super.key});
+  final SettingsService? settings;
+
+  const HomePage({super.key, this.settings});
 
   @override
   State<HomePage> createState() => _HomePageState();
@@ -21,11 +24,18 @@ class _HomePageState extends State<HomePage> {
   List<Group> _filteredGroups = []; // yang sedang dipaparkan (lepas filter)
   String _searchText = '';
   String _activeFilter = 'All'; // All / Personal / Multiple / Archived
+  late SettingsService _settings;
 
   @override
   void initState() {
     super.initState();
+    _initSettings();
     _loadGroups(); // bila skrin buka, baca data dari DB
+  }
+
+  Future<void> _initSettings() async {
+    _settings = widget.settings ?? await SettingsService.init();
+    if (mounted) setState(() {});
   }
 
   // Baca semua group dari database.
@@ -167,7 +177,7 @@ class _HomePageState extends State<HomePage> {
                                 context,
                                 MaterialPageRoute(
                                   builder: (context) =>
-                                      GroupDetailPage(group: group),
+                                      GroupDetailPage(group: group, settings: _settings),
                                 ),
                               );
                               _loadGroups();

@@ -96,6 +96,19 @@ class DatabaseHelper {
     return await db.insert('transactions', tx.toMap());
   }
 
+  // Kemaskini transaksi sedia ada (untuk tap-to-edit).
+  Future<int> updateTransaction(ExpenseTransaction tx) async {
+    final db = await database;
+    return await db.update('transactions', tx.toMap(),
+        where: 'id = ?', whereArgs: [tx.id]);
+  }
+
+  // Padam satu transaksi ikut id.
+  Future<int> deleteTransaction(int id) async {
+    final db = await database;
+    return await db.delete('transactions', where: 'id = ?', whereArgs: [id]);
+  }
+
   Future<List<ExpenseTransaction>> getTransactionsForGroup(int groupId) async {
     final db = await database;
     final maps = await db.query(

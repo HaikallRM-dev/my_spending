@@ -1,7 +1,8 @@
 // File path: lib/group_detail_page.dart
 //
 // Skrin detail untuk satu group. Tunjuk total spent + senarai transaksi
-// yang disimpan dalam SQLite. Boleh tambah transaksi baru.
+// yang disimpan dalam SQLite. Boleh tambah transaksi baru, EDIT (tap),
+// PADAM, tapis ikut bulan, dan lihat CHART (pie + bar trend).
 
 import 'package:flutter/material.dart';
 import 'package:image_picker/image_picker.dart';
@@ -9,11 +10,17 @@ import 'database_helper.dart';
 import 'models/group.dart';
 import 'models/transaction.dart';
 import 'services/ocr_service.dart';
+import 'services/settings_service.dart';
+import 'utils/money.dart';
+import 'reports/charts.dart';
 
 class GroupDetailPage extends StatefulWidget {
   final Group group;
+  final SettingsService settings;
 
-  const GroupDetailPage({Key? key, required this.group}) : super(key: key);
+  const GroupDetailPage(
+      {Key? key, required this.group, required this.settings})
+      : super(key: key);
 
   @override
   State<GroupDetailPage> createState() => _GroupDetailPageState();
@@ -21,7 +28,8 @@ class GroupDetailPage extends StatefulWidget {
 
 class _GroupDetailPageState extends State<GroupDetailPage> {
   List<ExpenseTransaction> _transactions = [];
-  double _total = 0.0;
+  DateTime _filterMonth =
+      DateTime(DateTime.now().year, DateTime.now().month, 1);
 
   @override
   void initState() {
@@ -33,19 +41,28 @@ class _GroupDetailPageState extends State<GroupDetailPage> {
   Future<void> _loadData() async {
     final txs = await DatabaseHelper.instance
         .getTransactionsForGroup(widget.group.id!);
-    final total =
-        await DatabaseHelper.instance.getTotalForGroup(widget.group.id!);
     setState(() {
       _transactions = txs;
-      _total = total;
     });
   }
 
-  // Format duit jadi "RM12.50".
-  String _format(double value) => 'RM${value.toStringAsFixed(2)}';
+  // Tapis ikut bulan yang dipilih.
+  List<ExpenseTransaction> get _filteredTxs {
+    return _transactions.where((t) {
+      final d = DateTime.fromMillisecondsSinceEpoch(t.dateMillis);
+      return d.year == _filterMonth.year && d.month == _filterMonth.month;
+    }).toList();
+  }
+
+  String _format(double value) =>
+      Money.format(value, widget.group.currency);
 
   @override
   Widget build(BuildContext context) {
+    final shown = _filteredTxs;
+    final shownTotal =
+        shown.fold(0.0, (s, e) => s + e.amount);
+
     return Scaffold(
       backgroundColor: Colors.white,
       appBar: AppBar(
@@ -64,13 +81,20 @@ class _GroupDetailPageState extends State<GroupDetailPage> {
           ),
         ),
         centerTitle: true,
+        actions: [
+          IconButton(
+            icon: const Icon(Icons.calendar_month, color: Colors.black),
+            onPressed: _pickMonth,
+            tooltip: 'Tukar bulan',
+          ),
+        ],
       ),
       body: Padding(
         padding: const EdgeInsets.symmetric(horizontal: 20.0, vertical: 10.0),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            // Kad ringkasan: Total spent
+            // Kad ringkasan: Total spent (ikut bulan dipilih)
             Container(
               padding: const EdgeInsets.all(20),
               decoration: BoxDecoration(
@@ -83,13 +107,14 @@ class _GroupDetailPageState extends State<GroupDetailPage> {
                   Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      const Text(
-                        'Total spent',
-                        style: TextStyle(color: Colors.black54, fontSize: 12),
+                      Text(
+                        'Total (${_monthLabel(_filterMonth)})',
+                        style: const TextStyle(
+                            color: Colors.black54, fontSize: 12),
                       ),
                       const SizedBox(height: 4),
                       Text(
-                        _format(_total),
+                        _format(shownTotal),
                         style: const TextStyle(
                           fontSize: 24,
                           fontWeight: FontWeight.bold,
@@ -99,8 +124,8 @@ class _GroupDetailPageState extends State<GroupDetailPage> {
                     ],
                   ),
                   Container(
-                    padding:
-                        const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+                    padding: const EdgeInsets.symmetric(
+                        horizontal: 12, vertical: 6),
                     decoration: BoxDecoration(
                       color: Colors.white,
                       borderRadius: BorderRadius.circular(20),
@@ -117,12 +142,32 @@ class _GroupDetailPageState extends State<GroupDetailPage> {
                 ],
               ),
             ),
-            const SizedBox(height: 30),
+            const SizedBox(height: 16),
+
+            // Chart: pie + bar (data ikut bulan dipilih)
+            if (shown.isNotEmpty) ...[
+              const Text('Perbelanjaan mengikut kategori',
+                  style: TextStyle(
+                      fontSize: 14,
+                      fontWeight: FontWeight.bold,
+                      color: Colors.black)),
+              const SizedBox(height: 8),
+              CategoryPieChart(txs: shown, currency: widget.group.currency),
+              const SizedBox(height: 16),
+              const Text('Aliran 6 bulan',
+                  style: TextStyle(
+                      fontSize: 14,
+                      fontWeight: FontWeight.bold,
+                      color: Colors.black)),
+              const SizedBox(height: 8),
+              MonthlyTrendChart(txs: _transactions),
+              const SizedBox(height: 16),
+            ],
 
             // Tajuk bahagian transaksi
-            const Text(
-              'Transactions',
-              style: TextStyle(
+            Text(
+              'Transactions (${shown.length})',
+              style: const TextStyle(
                 fontSize: 18,
                 fontWeight: FontWeight.bold,
                 color: Colors.black,
@@ -132,7 +177,7 @@ class _GroupDetailPageState extends State<GroupDetailPage> {
 
             // Senarai transaksi atau placeholder kosong
             Expanded(
-              child: _transactions.isEmpty
+              child: shown.isEmpty
                   ? Center(
                       child: Column(
                         mainAxisAlignment: MainAxisAlignment.center,
@@ -152,50 +197,70 @@ class _GroupDetailPageState extends State<GroupDetailPage> {
                       ),
                     )
                   : ListView.builder(
-                      itemCount: _transactions.length,
+                      itemCount: shown.length,
                       itemBuilder: (context, index) {
-                        final tx = _transactions[index];
-                        return Container(
-                          margin: const EdgeInsets.only(bottom: 12),
-                          padding: const EdgeInsets.all(14),
-                          decoration: BoxDecoration(
-                            color: Colors.grey.shade50,
-                            borderRadius: BorderRadius.circular(12),
-                            border:
-                                Border.all(color: Colors.grey.shade200),
+                        final tx = shown[index];
+                        return Dismissible(
+                          key: Key('tx-${tx.id}'),
+                          direction: DismissDirection.endToStart,
+                          background: Container(
+                            alignment: Alignment.centerRight,
+                            padding: const EdgeInsets.only(right: 20),
+                            color: Colors.red,
+                            child: const Icon(Icons.delete,
+                                color: Colors.white),
                           ),
-                          child: Row(
-                            children: [
-                              Expanded(
-                                child: Column(
-                                  crossAxisAlignment: CrossAxisAlignment.start,
-                                  children: [
-                                    Text(
-                                      tx.title,
-                                      style: const TextStyle(
-                                        fontWeight: FontWeight.w600,
-                                        fontSize: 15,
-                                      ),
+                          confirmDismiss: (dir) async {
+                            return await _confirmDelete(tx);
+                          },
+                          onDismissed: (_) => _deleteTx(tx),
+                          child: Container(
+                            margin: const EdgeInsets.only(bottom: 12),
+                            padding: const EdgeInsets.all(14),
+                            decoration: BoxDecoration(
+                              color: Colors.grey.shade50,
+                              borderRadius: BorderRadius.circular(12),
+                              border:
+                                  Border.all(color: Colors.grey.shade200),
+                            ),
+                            child: InkWell(
+                              onTap: () => _openEditTransaction(tx),
+                              child: Row(
+                                children: [
+                                  Expanded(
+                                    child: Column(
+                                      crossAxisAlignment:
+                                          CrossAxisAlignment.start,
+                                      children: [
+                                        Text(
+                                          tx.title,
+                                          style: const TextStyle(
+                                            fontWeight: FontWeight.w600,
+                                            fontSize: 15,
+                                          ),
+                                        ),
+                                        const SizedBox(height: 4),
+                                        Text(
+                                          '${tx.category} • ${_formatDate(tx.dateMillis)}',
+                                          style: TextStyle(
+                                            fontSize: 12,
+                                            color: Colors.grey.shade600,
+                                          ),
+                                        ),
+                                      ],
                                     ),
-                                    const SizedBox(height: 4),
-                                    Text(
-                                      '${tx.category} • ${_formatDate(tx.dateMillis)}',
-                                      style: TextStyle(
-                                        fontSize: 12,
-                                        color: Colors.grey.shade600,
-                                      ),
+                                  ),
+                                  Text(
+                                    _format(tx.amount),
+                                    style: const TextStyle(
+                                      fontWeight: FontWeight.bold,
+                                      fontSize: 15,
                                     ),
-                                  ],
-                                ),
+                                  ),
+                                ],
                               ),
-                              Text(
-                                _format(tx.amount),
-                                style: const TextStyle(
-                                  fontWeight: FontWeight.bold,
-                                  fontSize: 15,
-                                ),
-                              ),
-                            ],
+                            ),
+                            // Tap untuk edit, swipe kiri untuk padam.
                           ),
                         );
                       },
@@ -226,6 +291,21 @@ class _GroupDetailPageState extends State<GroupDetailPage> {
     );
   }
 
+  // Pilih bulan untuk filter.
+  Future<void> _pickMonth() async {
+    final picked = await showDatePicker(
+      context: context,
+      initialDate: _filterMonth,
+      firstDate: DateTime(2020),
+      lastDate: DateTime.now(),
+      helpText: 'Pilih bulan',
+    );
+    if (picked != null) {
+      setState(() =>
+          _filterMonth = DateTime(picked.year, picked.month, 1));
+    }
+  }
+
   // Modal tambah transaksi (simple dialog).
   Future<void> _openAddTransaction() async {
     final titleCtrl = TextEditingController();
@@ -252,8 +332,8 @@ class _GroupDetailPageState extends State<GroupDetailPage> {
                 controller: amountCtrl,
                 keyboardType:
                     const TextInputType.numberWithOptions(decimal: true),
-                decoration: const InputDecoration(
-                  labelText: 'Amount (RM)',
+                decoration: InputDecoration(
+                  labelText: 'Amount (${widget.group.currency})',
                   hintText: '0.00',
                 ),
               ),
@@ -308,6 +388,112 @@ class _GroupDetailPageState extends State<GroupDetailPage> {
       await DatabaseHelper.instance.insertTransaction(tx);
       _loadData(); // refresh total + senarai
     }
+  }
+
+  // Tap transaksi -> buka modal edit.
+  Future<void> _openEditTransaction(ExpenseTransaction tx) async {
+    final titleCtrl = TextEditingController(text: tx.title);
+    final amountCtrl =
+        TextEditingController(text: tx.amount.toStringAsFixed(2));
+    String category = tx.category;
+
+    final result = await showDialog<Map<String, dynamic>?>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: const Text('Edit Transaction'),
+        content: SingleChildScrollView(
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              TextField(
+                controller: titleCtrl,
+                decoration: const InputDecoration(labelText: 'Description'),
+              ),
+              const SizedBox(height: 12),
+              TextField(
+                controller: amountCtrl,
+                keyboardType:
+                    const TextInputType.numberWithOptions(decimal: true),
+                decoration: InputDecoration(
+                    labelText: 'Amount (${widget.group.currency})'),
+              ),
+              const SizedBox(height: 12),
+              DropdownButtonFormField<String>(
+                value: category,
+                items: ['Travel', 'Food', 'Bills', 'Shopping', 'Others']
+                    .map((c) => DropdownMenuItem(value: c, child: Text(c)))
+                    .toList(),
+                onChanged: (v) => category = v!,
+                decoration: const InputDecoration(labelText: 'Category'),
+              ),
+            ],
+          ),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(ctx),
+            child: const Text('Cancel'),
+          ),
+          ElevatedButton(
+            onPressed: () {
+              final title = titleCtrl.text.trim();
+              final amount = double.tryParse(amountCtrl.text.trim()) ?? 0.0;
+              if (title.isEmpty || amount <= 0) {
+                ScaffoldMessenger.of(context).showSnackBar(
+                  const SnackBar(content: Text('Isi description & amount')),
+                );
+                return;
+              }
+              Navigator.pop(ctx, {
+                'title': title,
+                'amount': amount,
+                'category': category,
+              });
+            },
+            style: ElevatedButton.styleFrom(backgroundColor: Colors.black),
+            child: const Text('Save', style: TextStyle(color: Colors.white)),
+          ),
+        ],
+      ),
+    );
+
+    if (result != null) {
+      final updated = tx.copyWith(
+        title: result['title'],
+        amount: result['amount'],
+        category: result['category'],
+      );
+      await DatabaseHelper.instance.updateTransaction(updated);
+      _loadData();
+    }
+  }
+
+  // Sahkan padam.
+  Future<bool> _confirmDelete(ExpenseTransaction tx) async {
+    final ok = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: const Text('Padam transaksi?'),
+        content: Text('${tx.title} • ${_format(tx.amount)}'),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(ctx, false),
+            child: const Text('Batal'),
+          ),
+          TextButton(
+            onPressed: () => Navigator.pop(ctx, true),
+            style: TextButton.styleFrom(foregroundColor: Colors.red),
+            child: const Text('Padam'),
+          ),
+        ],
+      ),
+    );
+    return ok == true;
+  }
+
+  Future<void> _deleteTx(ExpenseTransaction tx) async {
+    await DatabaseHelper.instance.deleteTransaction(tx.id!);
+    _loadData();
   }
 
   // Ambil gambar resit / pilih dari album, then OCR baca text & auto-isi.
@@ -381,7 +567,8 @@ class _GroupDetailPageState extends State<GroupDetailPage> {
                   controller: amountCtrl,
                   keyboardType: const TextInputType.numberWithOptions(
                       decimal: true),
-                  decoration: const InputDecoration(labelText: 'Amount (RM)'),
+                  decoration: InputDecoration(
+                      labelText: 'Amount (${widget.group.currency})'),
                 ),
                 const SizedBox(height: 12),
                 DropdownButtonFormField<String>(
@@ -451,5 +638,13 @@ class _GroupDetailPageState extends State<GroupDetailPage> {
       'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'
     ];
     return '${d.day} ${months[d.month - 1]}';
+  }
+
+  String _monthLabel(DateTime m) {
+    const months = [
+      'Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun',
+      'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'
+    ];
+    return '${months[m.month - 1]} ${m.year}';
   }
 }

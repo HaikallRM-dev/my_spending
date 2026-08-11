@@ -41,4 +41,23 @@ class ExpenseTransaction {
       dateMillis: map['dateMillis'],
     );
   }
+
+  // Salinan dengan field diubah (untuk edit tanpa ubah asal).
+  ExpenseTransaction copyWith({
+    int? id,
+    int? groupId,
+    String? title,
+    double? amount,
+    String? category,
+    int? dateMillis,
+  }) {
+    return ExpenseTransaction(
+      id: id ?? this.id,
+      groupId: groupId ?? this.groupId,
+      title: title ?? this.title,
+      amount: amount ?? this.amount,
+      category: category ?? this.category,
+      dateMillis: dateMillis ?? this.dateMillis,
+    );
+  }
 }
