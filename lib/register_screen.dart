@@ -125,7 +125,8 @@ class RegisterScreen extends StatelessWidget {
                 height: 50,
                 child: ElevatedButton(
                   onPressed: () {
-                    // Tindakan apabila butang ditekan
+                    // Balik ke skrin login (prototype: tiada simpan user lagi).
+                    Navigator.pop(context);
                   },
                   style: ElevatedButton.styleFrom(
                     backgroundColor: Colors.black,

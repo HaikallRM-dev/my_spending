@@ -10,9 +10,13 @@ import 'utils/money.dart';
 class SettingsScreen extends StatelessWidget {
   final SettingsService settings;
   final VoidCallback onChanged;
+  final VoidCallback? onSignOut;
 
   const SettingsScreen(
-      {super.key, required this.settings, required this.onChanged});
+      {super.key,
+      required this.settings,
+      required this.onChanged,
+      this.onSignOut});
 
   @override
   Widget build(BuildContext context) {
@@ -82,6 +86,13 @@ class SettingsScreen extends StatelessWidget {
                 border: OutlineInputBorder()),
           ),
           const SizedBox(height: 32),
+          const Divider(),
+          if (onSignOut != null)
+            ListTile(
+              leading: const Icon(Icons.logout),
+              title: const Text('Log Keluar'),
+              onTap: onSignOut,
+            ),
           const Divider(),
           const ListTile(
             leading: Icon(Icons.info_outline),

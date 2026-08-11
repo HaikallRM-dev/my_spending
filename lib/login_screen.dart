@@ -1,11 +1,14 @@
 // File path: lib/login_screen.dart
 
 import 'package:flutter/material.dart';
-import 'home_page.dart';         // Import fail HomePage
 import 'register_screen.dart';   // Import fail RegisterScreen
+import 'services/settings_service.dart';
 
 class LoginScreen extends StatefulWidget {
-  const LoginScreen({super.key});
+  final SettingsService? settings;
+  final VoidCallback? onSignedIn;
+
+  const LoginScreen({super.key, this.settings, this.onSignedIn});
 
   @override
   State<LoginScreen> createState() => _LoginScreenState();
@@ -166,17 +169,14 @@ class _LoginScreenState extends State<LoginScreen> {
               ),
               const SizedBox(height: 48),
 
-              // Sign In Button (Telah disambungkan ke HomePage)
+              // Sign In Button (Telah disambungkan ke shell utama)
               SizedBox(
                 width: double.infinity,
                 height: 54,
                 child: ElevatedButton(
                   onPressed: () {
-                    // Apabila ditekan, pergi ke HomePage dan buang skrin login
-                    Navigator.pushReplacement(
-                      context,
-                      MaterialPageRoute(builder: (context) => const HomePage()),
-                    );
+                    // Pergi ke skrin utama (Home + Settings) bila login.
+                    widget.onSignedIn?.call();
                   },
                   style: ElevatedButton.styleFrom(
                     backgroundColor: const Color(0xFF18181B),

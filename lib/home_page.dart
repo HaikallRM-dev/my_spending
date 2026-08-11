@@ -272,47 +272,15 @@ class _HomePageState extends State<HomePage> {
                       ),
               ),
 
-              // Bottom bar: nav pill + FAB
+              // Bottom bar: FAB cipta group sahaja.
+              // (Tukar tab Group/Settings guna NavigationBar di bar bawah app.)
               SafeArea(
                 child: Padding(
                   padding: const EdgeInsets.symmetric(
                       horizontal: 20.0, vertical: 10.0),
                   child: Row(
-                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                    mainAxisAlignment: MainAxisAlignment.end,
                     children: [
-                      // Nav pill (hiasan)
-                      Container(
-                        padding: const EdgeInsets.symmetric(
-                            horizontal: 16, vertical: 8),
-                        decoration: BoxDecoration(
-                          color: Colors.white,
-                          borderRadius: BorderRadius.circular(30),
-                          boxShadow: [
-                            BoxShadow(
-                              color: Colors.black.withValues(alpha: 0.08),
-                              blurRadius: 10,
-                              offset: const Offset(0, 4),
-                            ),
-                          ],
-                          border: Border.all(color: Colors.grey.shade200),
-                        ),
-                        child: Row(
-                          children: [
-                            Container(
-                              padding: const EdgeInsets.all(8),
-                              decoration: BoxDecoration(
-                                color: Colors.grey.shade100,
-                                shape: BoxShape.circle,
-                              ),
-                              child: const Icon(Icons.home,
-                                  color: Colors.black, size: 20),
-                            ),
-                            const SizedBox(width: 16),
-                            Icon(Icons.settings,
-                                color: Colors.grey.shade400, size: 20),
-                          ],
-                        ),
-                      ),
                       // FAB cipta group
                       FloatingActionButton(
                         onPressed: _openCreateModal,
@@ -342,14 +310,27 @@ class _HomePageState extends State<HomePage> {
     );
 
     if (result != null) {
-      final newGroup = Group(
-        title: result['title'],
-        category: result['category'],
-        type: result['type'] ?? 'personal',
-        currency: result['currency'] ?? 'MYR',
-      );
-      await DatabaseHelper.instance.insertGroup(newGroup);
-      _loadGroups(); // refresh senarai
+      try {
+        final newGroup = Group(
+          title: result['title'],
+          category: result['category'],
+          type: result['type'] ?? 'personal',
+        );
+        await DatabaseHelper.instance.insertGroup(newGroup);
+        _loadGroups(); // refresh senarai
+        if (mounted) {
+          ScaffoldMessenger.of(context).showSnackBar(
+            const SnackBar(content: Text('Kumpulan berjaya ditambah')),
+          );
+        }
+      } catch (e) {
+        // Papar error (jika insert DB gagal) supaya tak senyap.
+        if (mounted) {
+          ScaffoldMessenger.of(context).showSnackBar(
+            SnackBar(content: Text('Gagal tambah: $e')),
+          );
+        }
+      }
     }
   }
 
